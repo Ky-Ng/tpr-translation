@@ -1,0 +1,2 @@
+# Eval Translation
+Evaluate the translation capabilities of the models. Specifically, before running interpretability experiments on a model doing translation we should make sure the model can do the translation from English to Japanese well.

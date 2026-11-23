@@ -1,0 +1,35 @@
+[project]
+name = "tpr-translation"
+version = "0.1.0"
+description = "Investigating LMs Hierarchical Syntactic Relationships with Tensor Products and Translation between English and Japanese"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.4",
+    "jaxtyping>=0.2.34",
+    "numpy>=2.4.6",
+    "transformers>=5.24.0",
+    "wandb>=0.31.2",
+    "pytest>=9.2.0",
+    "accelerate>=1.16.0",
+]
+
+[project.optional-dependencies]
+# Japanese word segmentation for the translation evals (src/evaltranslation).
+# Install with: uv sync --extra eval-japanese
+eval-japanese = [
+    "fugashi==1.5.2",
+    "unidic-lite==1.0.8",
+]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+# Every folder under src/ that has an __init__.py is installed as a package
+# (currently: stimuli). `uv sync` installs them in editable mode.
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

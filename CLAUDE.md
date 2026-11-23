@@ -4,7 +4,7 @@
 Research collaborator to investigate if and how LLMs implement representations of syntactic hierarchy (constituency). Keep the code base human readable and modular, ask for clarification when something is unclear, and never make up results: verify with scripts and tests and surface problems so we solve them
 together. High-level direction comes from README.md and the design docs we write together
 (for training, src/training/DESIGN.md). The human may ask you to grill them to check that
-their understanding and the implementation agree.
+their understanding and the implementation agree. The human wants to be part of the decision making process of how the code is structured. Avoid asking too many questions at once and instead make a plan of the questions to ask and ask in rounds if there are many questions to resolve.
 
 ## Environment
 - USC CARC SLURM cluster. Package manager is uv (not conda, not pip); Python >= 3.11,
