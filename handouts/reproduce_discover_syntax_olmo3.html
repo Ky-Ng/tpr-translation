@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reproducing the DISCOVER syntax experiments on Olmo 3</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --surface: #ffffff; --ink: #1d1c1a; --muted: #64605a; --line: #e2ded6;
+    --accent: #0f5e63; --accent-soft: #e3f0f0; --code-bg: #f3f1ec;
+    --t-paper: #1f4e8c; --t-paper-bg: #e4edf9;
+    --t-code: #5b3a94; --t-code-bg: #ece6f7;
+    --t-checked: #1e6b3a; --t-checked-bg: #e2f2e7;
+    --t-inferred: #8a5a00; --t-inferred-bg: #fbefd5;
+    --t-decide: #a23a1c; --t-decide-bg: #fbe6df;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151514; --surface: #1d1d1b; --ink: #ebe8e1; --muted: #a39e94; --line: #34322e;
+      --accent: #6cc5c9; --accent-soft: #1c3335; --code-bg: #232320;
+      --t-paper: #9cc0f2; --t-paper-bg: #1b2c45;
+      --t-code: #c7b0f0; --t-code-bg: #2c2242;
+      --t-checked: #8fd3a5; --t-checked-bg: #17321f;
+      --t-inferred: #f0c675; --t-inferred-bg: #3a2c0e;
+      --t-decide: #f2a48c; --t-decide-bg: #40201a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  .page { display: grid; grid-template-columns: 1fr; max-width: 1220px; margin: 0 auto; padding: 0 20px 80px; gap: 0 48px; }
+  @media (min-width: 1080px) { .page { grid-template-columns: 230px minmax(0, 1fr); } }
+  nav.toc { font-size: 14px; padding-top: 28px; }
+  @media (min-width: 1080px) { nav.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding-bottom: 28px; } }
+  nav.toc p { margin: 0 0 8px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; font-size: 12px; color: var(--muted); }
+  nav.toc ol { margin: 0; padding: 0; list-style: none; }
+  nav.toc li { margin: 0; }
+  nav.toc a { display: block; padding: 4px 0 4px 10px; color: var(--muted); text-decoration: none; border-left: 2px solid var(--line); }
+  nav.toc a:hover { color: var(--accent); border-left-color: var(--accent); }
+  main { min-width: 0; }
+  header.top { padding: 40px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+  header.top .kicker { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); font-weight: 650; margin: 0 0 8px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 12px; letter-spacing: -.01em; text-wrap: balance; }
+  header.top .lede { font-size: 18px; color: var(--muted); max-width: 70ch; margin: 0 0 16px; }
+  header.top .meta { font-size: 13px; color: var(--muted); margin: 0 0 18px; }
+  h2 { font-size: 24px; line-height: 1.25; margin: 56px 0 6px; padding-top: 8px; letter-spacing: -.005em; }
+  h2 .num { display: inline-block; min-width: 1.9em; height: 1.9em; line-height: 1.9em; text-align: center; border-radius: 50%; background: var(--accent); color: var(--bg); font-size: 14px; font-weight: 700; margin-right: 10px; vertical-align: 3px; }
+  h3 { font-size: 17px; margin: 30px 0 6px; }
+  p, li { max-width: 78ch; }
+  p { margin: 10px 0; }
+  ul, ol { padding-left: 22px; margin: 10px 0; }
+  li { margin: 5px 0; }
+  a { color: var(--accent); }
+  code, pre, kbd { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 13.5px; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.5; margin: 12px 0; }
+  pre code { background: none; padding: 0; overflow-wrap: normal; }
+  pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; vertical-align: 1px; white-space: nowrap; }
+  .tag.paper { color: var(--t-paper); background: var(--t-paper-bg); }
+  .tag.code { color: var(--t-code); background: var(--t-code-bg); }
+  .tag.checked { color: var(--t-checked); background: var(--t-checked-bg); }
+  .tag.inferred { color: var(--t-inferred); background: var(--t-inferred-bg); }
+  .tag.decide { color: var(--t-decide); background: var(--t-decide-bg); }
+  .box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin: 18px 0; }
+  .box > :first-child { margin-top: 0; } .box > :last-child { margin-bottom: 0; }
+  .box.warn { border-left: 4px solid var(--t-decide); }
+  .box.check { border-left: 4px solid var(--t-checked); }
+  .box.note { border-left: 4px solid var(--accent); }
+  .box h4 { margin: 0 0 6px; font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .legend { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; align-items: baseline; font-size: 14.5px; }
+  .tablewrap { overflow-x: auto; margin: 14px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  thead th { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); background: var(--code-bg); white-space: nowrap; }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+  tbody th { font-weight: 650; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.group th { background: var(--accent-soft); color: var(--accent); font-size: 12px; letter-spacing: .05em; text-transform: uppercase; }
+  .steps { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; counter-reset: s; }
+  .steps li { counter-increment: s; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px 10px 52px; position: relative; max-width: none; }
+  .steps li::before { content: counter(s); position: absolute; left: 14px; top: 11px; width: 26px; height: 26px; line-height: 26px; text-align: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
+  .steps b { display: block; }
+  .steps span { color: var(--muted); font-size: 14px; }
+  .grammars { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+  .grammars figure { margin: 0; min-width: 0; }
+  .grammars figcaption { font-weight: 650; font-size: 14px; margin-bottom: 4px; }
+  .grammars pre { margin: 0; font-size: 12.5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .chip { font-size: 13px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
+  .chip.ok { border-color: var(--t-checked); color: var(--t-checked); background: var(--t-checked-bg); }
+  .chip.sg { border-color: var(--t-inferred); color: var(--t-inferred); background: var(--t-inferred-bg); }
+  .chip.multi { border-color: var(--t-decide); color: var(--t-decide); background: var(--t-decide-bg); text-decoration: line-through; }
+  .chip.att { font-weight: 700; }
+  .small { font-size: 14px; color: var(--muted); }
+  .yes { color: var(--t-checked); font-weight: 650; } .no { color: var(--t-decide); font-weight: 650; }
+  footer { margin-top: 60px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  @media print { nav.toc { display: none; } .page { display: block; } body { background: #fff; } h2 { break-after: avoid; } pre, .box, .tablewrap { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+<nav class="toc" aria-label="Contents">
+  <p>Contents</p>
+  <ol>
+    <li><a href="#first">Read this first</a></li>
+    <li><a href="#pipeline">The pipeline in one view</a></li>
+    <li><a href="#stimuli">1 · Build the stimuli</a></li>
+    <li><a href="#behavior">2 · Check Olmo can do the tasks</a></li>
+    <li><a href="#roles">3 · Assign roles</a></li>
+    <li><a href="#train">4 · Train DISCOVER</a></li>
+    <li><a href="#substitute">5 · Substitute and score</a></li>
+    <li><a href="#surgery">6 · Causal interventions</a></li>
+    <li><a href="#ood">7 · Novel role-filler pairs</a></li>
+    <li><a href="#port">GPT-OSS vs. Olmo 3</a></li>
+    <li><a href="#decisions">Open decisions</a></li>
+    <li><a href="#sources">Sources and checks</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <p class="kicker">Reproduction handout</p>
+  <h1>Reproducing the DISCOVER syntax experiments on Olmo 3 (7B Instruct)</h1>
+  <p class="lede">A step-by-step walk through passivization, tense reinflection and question formation from McCoy, Soulos, Linzen &amp; Smolensky (2026), with the stimuli, training setup and reference numbers pulled from the paper, its supplement and the authors' public code.</p>
+  <p class="meta">Paper: <em>The Emergent Symbolic Structure of Artificial Neural Networks</em>, arXiv:2608.29530v1 · Prepared 21 November 2026 · Warm-up for the mechanics: <a href="../src/intuition/PRACTICE_TPR.md">src/intuition/PRACTICE_TPR.md</a></p>
+</header>
+
+<section id="first">
+<h2>Read this first</h2>
+
+<div class="box warn">
+  <h4>Three things that change the plan</h4>
+  <ol>
+    <li><b>The three syntax tasks were run on GPT-OSS-20b only.</b> OLMo-2-13B appears in the paper, but only in the period-encoding experiments (§5, §7.2, Fig. 8.2). So this is a port to a new model, not a replication of a published Olmo result. The GPT-OSS numbers below are the pattern to compare against, not values Olmo is expected to hit.</li>
+    <li><b><code>allenai/Olmo-3.1-7B-Instruct</code> does not exist on Hugging Face</b> (checked 21 Nov 2026). The 7B instruct model is <code>allenai/Olmo-3-7B-Instruct</code>; the 3.1 release has an instruct model only at 32B (<code>allenai/Olmo-3.1-32B-Instruct</code>). This handout assumes <code>allenai/Olmo-3-7B-Instruct</code>, revision <code>6e5971d</code>. If you meant the 32B model, the steps are the same and the numbers in <a href="#port">the comparison table</a> change.</li>
+    <li><b>The published material is partial.</b> The authors' repository (<code>github.com/tommccoy1/discover</code>, commit <code>ae3dc86</code>, 26 Aug 2026) contains the DISCOVER model, the all-layers trainer, the substitution evaluation and the intervention script. It does not contain the generators for the three syntax tasks, the complete word lists, the syntactic role parser, or the run scripts with their flags. The paper's footnote 2 says the complete code is pending employer approval. The generated datasets themselves are not published anywhere.</li>
+  </ol>
+</div>
+
+<p>Because of the third point, every fact below carries a tag saying where it comes from.</p>
+<div class="box">
+  <div class="legend">
+    <span class="tag paper">paper</span><span>Stated in the paper or its supplement. Section or table given.</span>
+    <span class="tag code">code</span><span>Read from the authors' public repository at commit <code>ae3dc86</code>. Where the syntax-task run scripts are missing, this is what the shared code does, not proof of the exact flags they used.</span>
+    <span class="tag checked">checked</span><span>Something I ran or looked up for this handout on 21 Nov 2026.</span>
+    <span class="tag inferred">inferred</span><span>My reconstruction. The evidence is given next to it.</span>
+    <span class="tag decide">decide</span><span>A choice the sources do not settle. Collected in <a href="#decisions">Open decisions</a>.</span>
+  </div>
+</div>
+</section>
+
+<section id="pipeline">
+<h2>The pipeline in one view</h2>
+<p>DISCOVER asks whether a model's hidden states can be replaced by a closed-form tensor product representation (TPR) without changing its behavior. For an LLM doing a syntax task, that means replacing the residual-stream vector of every input-sentence token at every layer with <code>W · vec(Σ filler ⊗ role) + b</code>, then letting the LLM write its answer from those replaced vectors.</p>
+<ol class="steps">
+  <li><b>Build the stimuli</b><span>Three context-free grammars, 200,000 / 5,000 / 5,000 sentences per task, wrapped in a one-shot chat prompt. Paper §6.1, App. H.1, Supplement S1.</span></li>
+  <li><b>Check Olmo can do the tasks</b><span>Greedy decoding, exact match. This accuracy is the ceiling for everything after it. Paper §6.2, Fig. H.1.</span></li>
+  <li><b>Assign roles</b><span>Five role schemes, from bag-of-words to pairs of syntactic positions. Paper §6.3, Table 2, App. H.2.</span></li>
+  <li><b>Train DISCOVER</b><span>One TPR model per layer, trained by mean squared error against z-scored hidden states. Paper App. H.3, App. E.</span></li>
+  <li><b>Substitute and score</b><span>Swap the approximations into the LLM and measure how often it still answers correctly. Paper §6.3, Fig. 6.2.</span></li>
+  <li><b>Causal interventions</b><span>Subtract one role-filler pair, add another, and check that the answer changes as if the sentence had been edited. Paper §7.3, App. I.3, App. J, Supplement S2.</span></li>
+  <li><b>Novel role-filler pairs</b><span>Withhold noun-position pairs from DISCOVER training and test on them. Paper §8, App. K.4, App. L.</span></li>
+</ol>
+</section>
+
+<section id="stimuli">
+<h2><span class="num">1</span>Build the stimuli</h2>
+
+<h3>1.1 The three grammars</h3>
+<p>These are verbatim from Supplement Figures S1.1 to S1.3 <span class="tag paper">paper</span>. The authors say the grammars are templates for generating variable stimuli, not syntactic analyses.</p>
+<div class="grammars">
+<figure><figcaption>Passivization (S1.1)</figcaption>
+<pre><code>S → NP_RC V NP_RC Punct
+
+NP_RC → Det NP
+NP_RC → Det NP RC
+
+NP → NP_small
+NP → NP_small P Det NP_small
+
+NP_small → N
+NP_small → Adj N
+
+RC → Comp Det NP V
+RC → Comp V Det NP
+
+Punct → .
+Det → the
+Comp → who
+N   → senator | journalist | composer
+      | director | ... | athlete
+V   → recommended | visited | helped
+      | supported | ... | admired
+Adj → happy | famous | clever | tall
+      | ... | polite
+P   → near | next to | in front of
+      | behind | across from</code></pre></figure>
+<figure><figcaption>Tense reinflection (S1.2)</figcaption>
+<pre><code>S → NP_RC_sg Vsg NP_RC Punct
+S → NP_RC_pl Vpl NP_RC Punct
+
+NP_RC_sg → Det NP_sg
+NP_RC_sg → Det NP_sg RC_sg
+NP_RC_pl → Det NP_pl
+NP_RC_pl → Det NP_pl RC_pl
+
+NP_sg → NP_sg_small
+NP_sg → NP_sg_small P Det NP_sg_small
+NP_pl → NP_pl_small
+NP_pl → NP_pl_small P Det NP_pl_small
+
+NP_sg_small → Nsg
+NP_sg_small → Adj Nsg
+NP_pl_small → Npl
+NP_pl_small → Adj Npl
+
+RC_sg → Comp Det NP_sg Vsg
+RC_sg → Comp Det NP_pl Vpl
+RC_sg → Comp Vsg Det NP
+RC_pl → Comp Det NP_sg Vsg
+RC_pl → Comp Det NP_pl Vpl
+RC_pl → Comp Vpl Det NP
+
+NP → NP_sg
+NP → NP_pl
+NP_RC → NP_RC_sg
+NP_RC → NP_RC_pl
+
+Punct → .   Det → the   Comp → who
+Nsg → senator | journalist | ... | athlete
+Npl → senators | journalists | ... | athletes
+Vsg → recommends | visits | helps
+      | supports | ... | recognizes
+Vpl → recommend | visit | help
+      | support | ... | recognize
+Adj, P → as in S1.1</code></pre></figure>
+<figure><figcaption>Question formation (S1.3)</figcaption>
+<pre><code>S → NP_RC Aux V NP_RC Punct
+
+NP_RC → Det NP
+NP_RC → Det NP RC
+
+NP → NP_small
+NP → NP_small P Det NP_small
+
+NP_small → N
+NP_small → Adj N
+
+RC → Comp Det NP Aux V
+RC → Comp Aux V Det NP
+
+Punct → .
+Det → the
+Comp → who
+N   → senator | journalist | composer
+      | director | ... | athlete
+V   → recommend | visit | help
+      | support | ... | admire
+Adj → happy | famous | clever | tall
+      | ... | polite
+P   → near | next to | in front of
+      | behind | across from
+Aux → can | will | would | could
+      | should</code></pre></figure>
+</div>
+
+<p>Three things to notice when you implement them:</p>
+<ul>
+  <li>A relative clause attaches after the prepositional phrase (<code>NP_RC → Det NP RC</code>), and relative clauses never nest. The noun phrase inside a relative clause can carry an adjective and a prepositional phrase.</li>
+  <li>The tense grammar is written with present-tense verbs and number agreement, so it generates the <em>answers</em>. The model input is the same sentence with every verb in the past tense, which hides the number <span class="tag inferred">inferred</span> from the paper's examples, e.g. input <em>The miners avoided the intelligent dancers.</em>, answer <em>The miners avoid the intelligent dancers.</em></li>
+  <li>The tense grammar already encodes the paper's disambiguation constraint: a prepositional object has the same number as the noun before it (<code>NP_sg → NP_sg_small P Det NP_sg_small</code>). Without it, <em>The detective by the astronauts who helped the doctor…</em> would have two valid present-tense strings <span class="tag paper">paper</span> App. H.1.</li>
+</ul>
+
+<h3>1.2 The lexicon</h3>
+<p>The supplement prints truncated lists and points to "the project GitHub for the complete word lists". The lists for these three tasks are not in the repository <span class="tag checked">checked</span>.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Category</th><th>Size in the paper</th><th>What is printed</th><th>Status</th></tr></thead>
+<tbody>
+<tr><th>N (passivization, questions)</th><td>68</td><td>senator, journalist, composer, director, …, athlete</td><td>Incomplete</td></tr>
+<tr><th>Nsg / Npl (tense)</th><td>56 each</td><td>same pattern, with plurals</td><td>Incomplete</td></tr>
+<tr><th>V (passivization, questions)</th><td>15</td><td>recommended, visited, helped, supported, …, admired</td><td>Incomplete</td></tr>
+<tr><th>Vsg / Vpl (tense)</th><td>14 each</td><td>recommends, visits, helps, supports, …, recognizes</td><td>Incomplete</td></tr>
+<tr><th>Adj</th><td>10</td><td>happy, famous, clever, tall, …, polite</td><td>Recoverable, see below</td></tr>
+<tr><th>P</th><td>5</td><td>near, next to, in front of, behind, across from</td><td>Complete, with one wrinkle</td></tr>
+<tr><th>Aux (questions)</th><td>5</td><td>can, will, would, could, should</td><td>Complete</td></tr>
+<tr><th>Det, Comp, Punct</th><td>1 each</td><td>the, who, .</td><td>Complete</td></tr>
+</tbody></table></div>
+
+<p><b>Where the missing words most likely come from.</b> The repository does publish the grammar for the §5 "complex sentences" (<code>complex/cfg.txt</code>), with 80 nouns, 16 verbs and 10 adjectives <span class="tag code">code</span>. Its lists start and end with the same words as the truncated lists above. My reading is that the syntax-task lists are these lists filtered down to words that are a single token in GPT-OSS <span class="tag inferred">inferred</span>. The evidence:</p>
+<ul>
+  <li>Every content word in every syntax example in the paper and supplement is in those lists: 57 of the 80 nouns, 14 of the 16 verbs and all 10 adjectives appear <span class="tag checked">checked</span>. The two verbs that never appear are <em>refuted</em> and <em>introduced</em>.</li>
+  <li>Filtering the 16 verbs with Olmo's tokenizer leaves 15 when only the past form must be a single token, and 14 when the base and third-singular forms must be too. The verb lost in the second step is <em>admire(s)</em>, which matches the paper's tense list ending at <em>recognizes</em> instead of <em>admires</em> <span class="tag checked">checked</span>. This was run with Olmo's tokenizer, not GPT-OSS's, so it is suggestive, not proof.</li>
+</ul>
+
+<p><b>The candidate nouns, filtered for Olmo.</b> Each word was tokenized with a leading space, as it occurs mid-sentence, using the tokenizer file of <code>allenai/Olmo-3-7B-Instruct</code> <span class="tag checked">checked</span>. Bold means the word appears in one of the paper's syntax examples.</p>
+<div class="chips" aria-label="Legend">
+  <span class="chip ok">single token, singular and plural (54)</span>
+  <span class="chip sg">singular only; plural splits (14)</span>
+  <span class="chip multi">splits into 2 tokens (12)</span>
+</div>
+<div class="chips"><span class="chip ok att">senator</span><span class="chip ok att">journalist</span><span class="chip ok att">composer</span><span class="chip ok att">director</span><span class="chip ok">physicist</span><span class="chip ok">scientist</span><span class="chip multi">mathematician</span><span class="chip ok att">philosopher</span><span class="chip ok att">economist</span><span class="chip ok att">runner</span><span class="chip ok">teacher</span><span class="chip ok att">artist</span><span class="chip sg att">librarian</span><span class="chip ok">programmer</span><span class="chip sg">barber</span><span class="chip ok att">tourist</span><span class="chip sg att">drummer</span><span class="chip sg att">magician</span><span class="chip ok">captain</span><span class="chip sg att">explorer</span><span class="chip ok att">photographer</span><span class="chip multi att">carpenter</span><span class="chip ok att">technician</span><span class="chip ok att">poet</span><span class="chip ok att">pilot</span><span class="chip ok">referee</span><span class="chip multi att">swimmer</span><span class="chip sg">treasurer</span><span class="chip multi">cartoonist</span><span class="chip ok att">lawyer</span><span class="chip multi">blacksmith</span><span class="chip ok att">dancer</span><span class="chip sg">secretary</span><span class="chip ok att">banker</span><span class="chip multi">umpire</span><span class="chip ok att">engineer</span><span class="chip sg att">accountant</span><span class="chip ok">governor</span><span class="chip sg att">illustrator</span><span class="chip ok att">intern</span><span class="chip ok att">actor</span><span class="chip multi">butler</span><span class="chip ok att">author</span><span class="chip ok att">reporter</span><span class="chip ok att">cyclist</span><span class="chip ok att">professor</span><span class="chip sg">novelist</span><span class="chip ok att">tutor</span><span class="chip ok att">coach</span><span class="chip ok att">sailor</span><span class="chip ok att">astronaut</span><span class="chip multi">violinist</span><span class="chip ok att">architect</span><span class="chip ok att">doctor</span><span class="chip ok att">spy</span><span class="chip ok att">student</span><span class="chip multi">astronomer</span><span class="chip ok att">ambassador</span><span class="chip multi">chemist</span><span class="chip sg att">mayor</span><span class="chip ok att">miner</span><span class="chip ok att">manager</span><span class="chip ok att">painter</span><span class="chip sg">biologist</span><span class="chip ok att">writer</span><span class="chip ok att">musician</span><span class="chip ok att">nurse</span><span class="chip sg att">inventor</span><span class="chip multi">linguist</span><span class="chip sg att">baker</span><span class="chip ok att">detective</span><span class="chip ok">translator</span><span class="chip ok att">chef</span><span class="chip ok att">president</span><span class="chip ok att">editor</span><span class="chip ok">judge</span><span class="chip ok att">politician</span><span class="chip ok att">farmer</span><span class="chip multi att">gardener</span><span class="chip ok att">athlete</span></div>
+<p class="small">So for Olmo you get 68 usable nouns for passivization and question formation and 54 for tense, against 68 and 56 in the paper. The sets are not the same as GPT-OSS's: <em>swimmer</em>, <em>gardener</em> and <em>carpenter</em> are in the paper's GPT-OSS stimuli but split into two tokens in Olmo.</p>
+
+<div class="tablewrap"><table>
+<thead><tr><th>Past (passivization; tense input)</th><th>Base (questions; Vpl)</th><th>3sg (Vsg)</th><th>Single token in Olmo</th><th>In a paper example</th></tr></thead>
+<tbody>
+<tr><td>recommended</td><td>recommend</td><td>recommends</td><td class="yes">all three</td><td>yes</td></tr>
+<tr><td>visited</td><td>visit</td><td>visits</td><td class="yes">all three</td><td>yes</td></tr>
+<tr><td>helped</td><td>help</td><td>helps</td><td class="yes">all three</td><td>yes</td></tr>
+<tr><td>supported</td><td>support</td><td>supports</td><td class="yes">all three</td><td>yes</td></tr>
+<tr><td>surprised</td><td>surprise</td><td>surprises</td><td class="yes">all three</td><td>yes</td></tr>
+<tr><td>hired</td><td>hire</td><td>hires</td><td class="yes">all three</td><td>yes</td></tr>
+<tr><td>avoided</td><td>avoid</td><td>avoids</td><td class="yes">all three</td><td>yes</td></tr>
+<tr><td>advised</td><td>advise</td><td>advises</td><td class="yes">all three</td><td>yes</td></tr>
+<tr><td>refuted</td><td>refute</td><td>refutes</td><td class="no">base only</td><td>no</td></tr>
+<tr><td>stopped</td><td>stop</td><td>stops</td><td class="yes">all three</td><td>yes</td></tr>
+<tr><td>introduced</td><td>introduce</td><td>introduces</td><td class="yes">all three</td><td>no</td></tr>
+<tr><td>mentioned</td><td>mention</td><td>mentions</td><td class="yes">all three</td><td>yes</td></tr>
+<tr><td>encouraged</td><td>encourage</td><td>encourages</td><td class="yes">all three</td><td>yes</td></tr>
+<tr><td>thanked</td><td>thank</td><td>thanks</td><td class="yes">all three</td><td>yes</td></tr>
+<tr><td>recognized</td><td>recognize</td><td>recognizes</td><td class="yes">all three</td><td>yes</td></tr>
+<tr><td>admired</td><td>admire</td><td>admires</td><td class="no">past and base</td><td>yes</td></tr>
+</tbody></table></div>
+<p><b>Adjectives</b> (all single tokens in Olmo, all attested): happy, famous, clever, tall, important, helpful, popular, careful, intelligent, polite.</p>
+<p><b>Function words</b> are all single tokens in Olmo with a leading space, including each word of the multi-word prepositions and the capitalized auxiliaries that start a question <span class="tag checked">checked</span>.</p>
+<p><b>The wrinkle with prepositions.</b> The printed list has five, but two examples in the paper use <em>by</em> as a sixth (<em>The inventor by the happy athlete could mention the musician</em>; <em>The detective by the astronauts who helped the doctor…</em>). Either the printed list is incomplete or those examples predate it <span class="tag decide">decide</span>.</p>
+
+<h3>1.3 Sampling, constraints and sizes</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Setting</th><th>Value</th><th>Source</th></tr></thead>
+<tbody>
+<tr><th>Split sizes, each task</th><td>200,000 train, 5,000 validation, 5,000 test</td><td><span class="tag paper">paper</span> App. H.1</td></tr>
+<tr><th>Single-token words</th><td>Every word in an input sentence is one token for the target model</td><td><span class="tag paper">paper</span> App. H.1</td></tr>
+<tr><th>No repeats</th><td>No noun, verb or adjective occurs twice in a sentence</td><td><span class="tag paper">paper</span> App. H.1</td></tr>
+<tr><th>Number matching (tense)</th><td>Prepositional object has the number of the preceding noun</td><td><span class="tag paper">paper</span> App. H.1</td></tr>
+<tr><th>Sampling</th><td>Expand <code>S</code> top-down, choosing each rule by weight; keep only unseen sentences; shuffle; slice into splits</td><td><span class="tag code">code</span> <code>complex/cfg_gen.py</code>, <code>complex/sentence_generator.py</code></td></tr>
+<tr><th>Rule weights</th><td>All 1 in the published grammar. Not published for the three syntax grammars</td><td><span class="tag decide">decide</span></td></tr>
+<tr><th>Surface form</th><td>Capitalize the first letter, attach the period</td><td><span class="tag code">code</span></td></tr>
+</tbody></table></div>
+
+<h3>1.4 Gold answers</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Task</th><th>Rule</th><th>Example from the paper (Table 1)</th></tr></thead>
+<tbody>
+<tr><th>Passivization</th><td>Front the whole object noun phrase, then <code>was</code> + the verb + <code>by</code> + the whole subject noun phrase. Only the main clause changes. Every verb in the list is regular, so the participle equals the past form, and objects are always singular.</td><td><em>The swimmer who the polite politician advised avoided the accountant near the clever gardener.</em> → <em>The accountant near the clever gardener was avoided by the swimmer who the polite politician advised.</em></td></tr>
+<tr><th>Tense reinflection</th><td>Put every verb, main and relative-clause, in the present tense, agreeing with its own subject.</td><td><em>The important detective who recommended the astronauts recognized the tall detective.</em> → <em>The important detective who recommends the astronauts recognizes the tall detective.</em></td></tr>
+<tr><th>Question formation</th><td>Move the main-clause auxiliary to the front and capitalize it, lower-case <em>the</em>, replace the period with a question mark. Auxiliaries inside relative clauses stay.</td><td><em>The professor who the painter will encourage would visit the musician near the famous runner.</em> → <em>Would the professor who the painter will encourage visit the musician near the famous runner?</em></td></tr>
+</tbody></table></div>
+
+<h3>1.5 The prompt</h3>
+<p>Each prompt holds at least one worked example followed by the query <span class="tag paper">paper</span> §6.1. The only complete prompt printed for a syntax task is the passivization one (App. H.3, Example 5), in GPT-OSS's Harmony format:</p>
+<pre class="wrap"><code>&lt;|start|&gt;user&lt;|message|&gt;Passivize the following sentence: The swimmer who the polite politician advised avoided the accountant near the clever gardener.&lt;|end|&gt;&lt;|start|&gt;assistant&lt;|channel|&gt;final&lt;|message|&gt;The accountant near the clever gardener was avoided by the swimmer who the polite politician advised.&lt;|end|&gt;&lt;|start|&gt;user&lt;|message|&gt;Passivize the following sentence: The poet who surprised the gardener next to the tall editor helped the author in front of the famous drummer.&lt;|end|&gt;&lt;|start|&gt;assistant&lt;|channel|&gt;final</code></pre>
+<p>The model continues with <code>&lt;|message|&gt;</code> and its answer. The worked example deliberately contains a relative clause, to show that only the main clause is passivized <span class="tag paper">paper</span>.</p>
+
+<div class="tablewrap"><table>
+<thead><tr><th>Task</th><th>Instruction</th><th>Worked example</th><th>Source</th></tr></thead>
+<tbody>
+<tr><th>Passivization</th><td><code>Passivize the following sentence: </code></td><td>The Table 1 pair above</td><td><span class="tag paper">paper</span> exact prompt printed</td></tr>
+<tr><th>Tense</th><td><code>Convert the following sentence to the present tense: </code></td><td>Probably the Table 1 pair above</td><td>Instruction <span class="tag paper">paper</span>; example <span class="tag inferred">inferred</span></td></tr>
+<tr><th>Questions</th><td><code>Convert the following sentence to a yes/no question: </code></td><td>Probably the Table 1 pair above</td><td>Instruction <span class="tag paper">paper</span>; example <span class="tag inferred">inferred</span></td></tr>
+</tbody></table></div>
+<p class="small">Why "probably": for passivization, the Table 1 example is exactly the worked example in the printed prompt. The tense example in Table 1 also repeats the noun <em>detective</em>, which the generated stimuli never do, so it looks hand-written like a prompt example. The number of worked examples for tense and questions is not stated.</p>
+
+<p><b>The same prompt for Olmo.</b> Olmo 3 uses ChatML. Reading its <code>chat_template.jinja</code>, the three-message conversation renders as below <span class="tag checked">checked</span> by reading the template; render it with <code>tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)</code> to confirm.</p>
+<pre class="wrap"><code>&lt;|im_start|&gt;system
+You are a helpful function-calling AI assistant. You do not currently have access to any functions. &lt;functions&gt;&lt;/functions&gt;&lt;|im_end|&gt;
+&lt;|im_start|&gt;user
+Passivize the following sentence: The swimmer who the polite politician advised avoided the accountant near the clever gardener.&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant
+The accountant near the clever gardener was avoided by the swimmer who the polite politician advised.&lt;|im_end|&gt;
+&lt;|im_start|&gt;user
+Passivize the following sentence: <b>{sentence}</b>&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant
+</code></pre>
+<ul>
+  <li>The system turn is inserted by the template whenever you pass no system message. Keeping it or replacing it is your call <span class="tag decide">decide</span>. Either way it sits in the fixed prefix and DISCOVER never sees it.</li>
+  <li>The worked example contains <em>swimmer</em> and <em>gardener</em>, which are two tokens each in Olmo. That is harmless for DISCOVER, because the prefix is not approximated, but you may prefer an example drawn from the Olmo lexicon <span class="tag decide">decide</span>.</li>
+</ul>
+
+<div class="box note">
+  <h4>Which tokens DISCOVER will approximate</h4>
+  <p>Everything up to and including <code>sentence:</code> in the final user turn is identical across stimuli, so its hidden states are identical too and are left alone. DISCOVER approximates the rest: the sentence tokens, the period, and the trailing format tokens, whose vectors do vary because they follow the sentence <span class="tag paper">paper</span> App. H.3.</p>
+  <p>In Harmony the trailing piece is <code>&lt;|end|&gt;&lt;|start|&gt;assistant&lt;|channel|&gt;final</code>. In Olmo's ChatML it is <code>&lt;|im_end|&gt;</code>, newline, <code>&lt;|im_start|&gt;</code>, <code>assistant</code>, newline, which is 5 tokens <span class="tag checked">checked</span>.</p>
+  <p>The authors' loader takes a tab-separated file with a header, the full prompt in the first column and an <code>answer</code> column, plus a one-line prefix file. It counts the prefix's tokens to get <code>prefix_length</code> and treats every later position as a training example <span class="tag code">code</span> <code>utils.py</code>, <code>decompose_ensemble.py</code>.</p>
+</div>
+
+<div class="box check">
+  <h4>Before moving on</h4>
+  <ul>
+    <li>Every sentence word is one token in context: tokenize a sample of full prompts and assert that the token count of the sentence span equals its word count plus one for the period.</li>
+    <li>No sentence appears in two splits, and no content word repeats within a sentence.</li>
+    <li>The gold-answer function reproduces the three Table 1 pairs exactly.</li>
+  </ul>
+</div>
+</section>
+
+<section id="behavior">
+<h2><span class="num">2</span>Check Olmo can do the tasks</h2>
+<p>Run the unmodified model on the test prompts and score exact match. DISCOVER accuracy can only be as high as this number, and the paper's headline claim is that the two are close.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Setting</th><th>Value</th><th>Source</th></tr></thead>
+<tbody>
+<tr><th>Decoding</th><td>Greedy, token by token</td><td><span class="tag code">code</span> <code>generate_text_from_hidden</code></td></tr>
+<tr><th>Olmo default to override</th><td>Its <code>generation_config.json</code> samples at temperature 0.6, top-p 0.95. Set <code>do_sample=False</code></td><td><span class="tag checked">checked</span></td></tr>
+<tr><th>Stop</th><td><code>&lt;|im_end|&gt;</code> (id 100265) or <code>&lt;|endoftext|&gt;</code> (id 100257)</td><td><span class="tag checked">checked</span></td></tr>
+<tr><th>Scoring</th><td>Decode, drop the prompt, cut at the stop string, then exact string equality with the gold answer</td><td><span class="tag code">code</span> <code>postprocess_llm_answer</code></td></tr>
+<tr><th>Precision</th><td>bfloat16, model frozen, eval mode</td><td><span class="tag code">code</span></td></tr>
+</tbody></table></div>
+<p><b>GPT-OSS reference</b> <span class="tag paper">paper</span> §6.2: passivization 0.94; tense reinflection and question formation above 0.96. Exact values for the latter two are only in a bar chart (Fig. H.1). On the 100-item intervention subsets the model's own accuracy was 0.88 to 0.95 for passivization, 0.96 to 1.00 for tense and 0.95 to 1.00 for questions (Supplement Table 4).</p>
+<div class="box check">
+  <h4>Before moving on</h4>
+  <p>If Olmo is well below roughly 0.9 on a task, fix that first. The paper only says "at least one" worked example, so adding examples is within its design <span class="tag decide">decide</span>. Look at the errors: a model that passivizes the relative clause needs a better worked example, not a better TPR.</p>
+</div>
+</section>
+
+<section id="roles">
+<h2><span class="num">3</span>Assign roles</h2>
+<p>For each approximated token you need a list of (filler, role) pairs. The filler is always a token. What varies is which tokens are listed and what their roles are. The paper compares five schemes <span class="tag paper">paper</span> §6.3, shown here for <em>The spy helped the poet</em> (Table 2):</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Token</th><th>Bag-of-words</th><th>Bidirectional (self)</th><th>Bidirectional (all)</th><th>Task-specific (self)</th><th>Task-specific (all)</th></tr></thead>
+<tbody>
+<tr><th>The</th><td>present:The</td><td>(0,0):The</td><td>(0,0):The</td><td>subj_det:The</td><td>subj_det-subj_det:The</td></tr>
+<tr><th>spy</th><td>present:The, present:spy</td><td>(1,0):spy</td><td>(0,1):The, (1,0):spy</td><td>subj_n:spy</td><td>subj_det-subj_n:The, subj_n-subj_n:spy</td></tr>
+<tr><th>helped</th><td>present: The, spy, helped</td><td>(2,0):helped</td><td>(0,2):The, (1,1):spy, (2,0):helped</td><td>verb:helped</td><td>subj_det-verb:The, subj_n-verb:spy, verb-verb:helped</td></tr>
+<tr><th>the</th><td>present: The, spy, helped, the</td><td>(3,0):the</td><td>(0,3):The, (1,2):spy, (2,1):helped, (3,0):the</td><td>obj_det:the</td><td>subj_det-obj_det:The, subj_n-obj_det:spy, verb-obj_det:helped, obj_det-obj_det:the</td></tr>
+<tr><th>poet</th><td>present: all five</td><td>(4,0):poet</td><td>(0,4):The, (1,3):spy, (2,2):helped, (3,1):the, (4,0):poet</td><td>obj_n:poet</td><td>subj_det-obj_n:The, subj_n-obj_n:spy, verb-obj_n:helped, obj_det-obj_n:the, obj_n-obj_n:poet</td></tr>
+</tbody></table></div>
+<ul>
+  <li><b>Bidirectional</b> roles are (position from the left, position from the right) within the sequence so far.</li>
+  <li><b>Task-specific (all)</b> is the scheme that wins. A token's vector is assumed to hold itself and every earlier token, each with a role made of two parts: the earlier token's syntactic position, then the current token's syntactic position. So <code>subj_n-obj_det:spy</code> is "the subject noun <em>spy</em>, as seen from the object determiner".</li>
+  <li>The same role-filler hypothesis is used at every layer. Only the learned parameters differ by layer <span class="tag paper">paper</span> App. H.3.</li>
+</ul>
+
+<h3>3.1 The syntactic role inventory</h3>
+<p>The paper defines a token's task-specific role as its syntactic position, "such as <em>subject noun</em> or <em>adjective modifying the object of the prepositional phrase that modifies the subject noun</em>", assigned by a hand-written parser <span class="tag paper">paper</span> App. H.2. The parser is not published. These role names do appear in the paper and supplement:</p>
+<p><code>subj_det</code> <code>subj_adj</code> <code>subj_n</code> <code>verb</code> <code>obj_det</code> <code>obj_adj</code> <code>obj_n</code> <code>punct</code> <code>subj_pp_adj</code>, and as group labels in "simplified" intervention descriptions: <code>subj_pp</code> <code>obj_pp</code> <code>subj_rc</code> <code>obj_rc</code> <code>subj_rc_subj</code> <code>subj_rc_obj</code> <code>obj_rc_subj</code> <code>obj_rc_obj</code> <code>subj_rc_obj_pp</code> <code>obj_rc_obj_pp</code>.</p>
+<p>A compositional inventory consistent with those names <span class="tag inferred">inferred</span>, for <code>arg</code> in {<code>subj</code>, <code>obj</code>}:</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Part of the sentence</th><th>Roles</th></tr></thead>
+<tbody>
+<tr><th>Head noun phrase</th><td><code>arg_det</code>, <code>arg_adj</code>, <code>arg_n</code></td></tr>
+<tr><th>Its prepositional phrase</th><td><code>arg_pp_p</code> (one role per word of the preposition), <code>arg_pp_det</code>, <code>arg_pp_adj</code>, <code>arg_pp_n</code></td></tr>
+<tr><th>Its relative clause</th><td><code>arg_rc_comp</code>, <code>arg_rc_v</code>, then either <code>arg_rc_subj_{det,adj,n}</code> for "who the N V" or <code>arg_rc_obj_{det,adj,n}</code> for "who V the N"</td></tr>
+<tr><th>PP inside the relative clause</th><td><code>arg_rc_subj_pp_{p,det,adj,n}</code> or <code>arg_rc_obj_pp_{p,det,adj,n}</code></td></tr>
+<tr><th>Main clause</th><td><code>verb</code>, <code>punct</code></td></tr>
+<tr><th>Questions only</th><td><code>aux</code>, <code>arg_rc_aux</code></td></tr>
+<tr><th>Trailing format tokens</th><td>One role each, e.g. <code>fmt_1</code> to <code>fmt_5</code></td></tr>
+</tbody></table></div>
+<p>The parts the sources leave open <span class="tag decide">decide</span>: how multi-word prepositions are split into roles, what roles the trailing format tokens get, and whether passivization and tense share one inventory. Their identical role counts below suggest they do.</p>
+
+<h3>3.2 Role counts to compare against</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Task</th><th class="num">Bidirectional (all)</th><th class="num">Task-specific (all)</th></tr></thead>
+<tbody>
+<tr><th>Passivization</th><td class="num">993</td><td class="num">1,130</td></tr>
+<tr><th>Tense reinflection</th><td class="num">993</td><td class="num">1,130</td></tr>
+<tr><th>Question formation</th><td class="num">1,038</td><td class="num">1,283</td></tr>
+</tbody></table></div>
+<p class="small"><span class="tag paper">paper</span> App. N, Table 7, for GPT-OSS. Your counts will differ with a different lexicon filter and tokenizer.</p>
+<p>These counts decode usefully <span class="tag inferred">inferred</span>. The authors' vocabularies reserve three indices for padding, start and end symbols <span class="tag code">code</span>. A span of at most <em>L</em> tokens has <em>L</em>(<em>L</em>+1)/2 distinct bidirectional (all) roles, and 993 = 44·45/2 + 3 while 1,038 = 45·46/2 + 3. So the longest approximated span in their data was 44 tokens for passivization and tense and 45 for questions, counting the 5 trailing format tokens. The arithmetic task confirms the formula: 94 = 13·14/2 + 3, and its longest expression is 8 tokens plus 5 format tokens.</p>
+
+<div class="box check">
+  <h4>Before moving on</h4>
+  <ul>
+    <li>Your parser reproduces every row of Table 2 above, and the edit lists in Supplement Tables 1 to 3.</li>
+    <li>Role assignment is causal: the roles for a token depend only on that token and earlier ones. Otherwise the model could not have computed them.</li>
+    <li>Compute your bidirectional (all) role count and check it equals <em>L</em>(<em>L</em>+1)/2 plus your reserved symbols.</li>
+  </ul>
+</div>
+</section>
+
+<section id="train">
+<h2><span class="num">4</span>Train DISCOVER</h2>
+<p>For layer ℓ and token <em>t</em> with role-filler pairs (<em>f</em><sub>i</sub>, <em>r</em><sub>i</sub>), the approximation is</p>
+<pre><code>Ê[ℓ, t] = W_ℓ · vec( Σ_i  emb_f,ℓ(f_i) ⊗ emb_r,ℓ(r_i) ) + b_ℓ</code></pre>
+<p>The learned parameters are a filler embedding table, a role embedding table and the affine map, separately for every layer <span class="tag paper">paper</span> §2.3, App. H.3. A minimal module, whose output I checked against the authors' <code>bmm</code> formulation on random inputs <span class="tag checked">checked</span>:</p>
+<pre><code>class Discover(nn.Module):                       # one instance per layer state
+    def __init__(self, n_fillers, n_roles, d_model, d_f=100, d_r=50):
+        super().__init__()
+        self.filler = nn.Embedding(n_fillers, d_f, padding_idx=0)
+        self.role = nn.Embedding(n_roles, d_r, padding_idx=0)
+        self.out = nn.Linear(d_f * d_r, d_model)     # W and b
+
+    def forward(self, fillers, roles):               # both [batch, n_pairs], 0 = padding
+        tp = torch.einsum("bpf,bpr->bfr", self.filler(fillers), self.role(roles))
+        return self.out(tp.flatten(1))               # [batch, d_model]</code></pre>
+
+<h3>4.1 Training setup</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Setting</th><th>GPT-OSS (paper)</th><th>Olmo-3-7B-Instruct</th><th>Source</th></tr></thead>
+<tbody>
+<tr><th>Layer states approximated</th><td>25 = embedding output + 24 blocks</td><td>33 = embedding output + 32 blocks</td><td><span class="tag paper">paper</span> "25 layers"; <span class="tag code">code</span> <code>num_hidden_layers + 1</code>; <span class="tag checked">checked</span> Olmo config</td></tr>
+<tr><th>Target vector size</th><td>2,880</td><td>4,096</td><td><span class="tag paper">paper</span> Table 3; <span class="tag checked">checked</span></td></tr>
+<tr><th>Filler / role embedding size</th><td colspan="2">100 / 50, so a 5,000-dimensional tensor product</td><td><span class="tag paper">paper</span> App. H.3</td></tr>
+<tr><th>Output map</th><td colspan="2"><code>Linear(5000, d_model)</code> with bias</td><td><span class="tag code">code</span> <code>TensorProductEncoder</code></td></tr>
+<tr><th>Fillers</th><td colspan="2">LLM token ids. Vocabularies are built by scanning train, validation and test</td><td><span class="tag code">code</span></td></tr>
+<tr><th>Targets</th><td colspan="2">Hidden states z-scored per layer and per dimension</td><td><span class="tag paper">paper</span> App. E</td></tr>
+<tr><th>z-score statistics</th><td colspan="2">Mean and standard deviation pooled over token positions, estimated from about the first 1,000 training token vectors; 1e-10 added to the standard deviation</td><td><span class="tag code">code</span> <code>compute_standardization</code></td></tr>
+<tr><th>Loss</th><td colspan="2">Mean squared error, with all layers concatenated into one loss</td><td><span class="tag paper">paper</span>; <span class="tag code">code</span> <code>training.py</code></td></tr>
+<tr><th>Optimizer</th><td colspan="2">Adam, initial learning rate 0.0001. A fresh Adam is created after each halving</td><td>Rate <span class="tag paper">paper</span>; Adam <span class="tag code">code</span></td></tr>
+<tr><th>Batch size</th><td colspan="2">24</td><td><span class="tag paper">paper</span> App. H.3</td></tr>
+<tr><th>What a batch is</th><td colspan="2">24 prompts go through the LLM at a time, hidden states are computed on the fly, and the resulting token vectors are regrouped into steps of 24 token positions each</td><td><span class="tag code">code</span> <code>EnsembleDataLoader</code>; the flags for this run are unpublished</td></tr>
+<tr><th>Validation</th><td colspan="2">Every 200 batches; save weights at each new best validation loss</td><td><span class="tag paper">paper</span></td></tr>
+<tr><th>Schedule</th><td colspan="2">After 20 evaluations without improvement, halve the rate and reload the best weights. Stop when the 11th halving would occur</td><td><span class="tag paper">paper</span></td></tr>
+<tr><th>Epoch cap</th><td colspan="2">100</td><td><span class="tag code">code</span></td></tr>
+<tr><th>Reruns</th><td colspan="2">5 per task and role scheme; plots show mean ± 2 standard deviations</td><td><span class="tag paper">paper</span> §6.3</td></tr>
+<tr><th>LLM</th><td colspan="2">Frozen, eval mode, bfloat16</td><td><span class="tag code">code</span></td></tr>
+</tbody></table></div>
+
+<h3>4.2 Size and cost</h3>
+<ul>
+  <li>For Olmo the output maps alone hold 33 × 20,484,096 = 675,975,168 parameters <span class="tag checked">checked</span>, against roughly 360 million for GPT-OSS. The embedding tables add a little on top.</li>
+  <li>The paper reports a little over 3,000 GPU hours on H100 and H200 cards for all of §6: six tasks, five role schemes, five reruns <span class="tag paper">paper</span> §6.2. I have not timed anything on Olmo.</li>
+  <li>Do not plan to cache hidden states on disk. At about 25 approximated tokens per prompt, which is my assumption, one task's training set is 200,000 × 25 × 33 × 4,096 values, or about 1.35 TB in bfloat16. The authors keep the LLM in the loop instead, and that is the setup to copy.</li>
+</ul>
+
+<div class="box check">
+  <h4>Before moving on</h4>
+  <ul>
+    <li>Overfit a few hundred prompts with task-specific (all): validation loss on those same prompts should fall toward zero. If it does not, suspect the role assignment or the pairing of token vectors with role lists.</li>
+    <li>Train bag-of-words on the same data. It should be clearly worse. If it is not, the targets are not varying with structure.</li>
+    <li>Log the validation loss per layer, not only the pooled loss, so a single bad layer is visible.</li>
+  </ul>
+</div>
+</section>
+
+<section id="substitute">
+<h2><span class="num">5</span>Substitute and score</h2>
+<p>This is the evaluation that gives "approximation accuracy" <span class="tag paper">paper</span> §6.3, Fig. 6.1. What the authors' code does for each test prompt, one prompt at a time <span class="tag code">code</span> <code>evaluation.py</code>, <code>models.py</code>:</p>
+<ol>
+  <li>Run the LLM on the prompt and keep its hidden states for the fixed prefix.</li>
+  <li>For every later prompt position and every layer state, compute the DISCOVER approximation and undo the z-scoring: <code>ĥ = Ê · σ + μ</code>.</li>
+  <li>Rebuild each layer's attention keys and values from these states, so the positions being replaced never see the LLM's own computation.</li>
+  <li>Take the first answer token from the last layer state at the last prompt position, then continue greedy decoding from the rebuilt cache. Tokens the model generates are computed normally.</li>
+  <li>Post-process and compare as in step 2.</li>
+</ol>
+<div class="tablewrap"><table>
+<thead><tr><th>Metric</th><th>Definition</th></tr></thead>
+<tbody>
+<tr><th>Approximation accuracy</th><td>Answer from the substituted run equals the gold answer. This is the paper's headline metric</td></tr>
+<tr><th>Agreement</th><td>Answer from the substituted run equals the unmodified LLM's answer</td></tr>
+<tr><th>Target accuracy</th><td>Unmodified LLM's answer equals the gold answer</td></tr>
+</tbody></table></div>
+<p class="small">The public code stops after the first 1,000 test prompts <span class="tag code">code</span>, although the test set has 5,000.</p>
+
+<h3>5.1 Porting the substitution to Olmo</h3>
+<p>The authors' <code>kv_from_hidden</code> is written for GPT-OSS: it applies each block's <code>input_layernorm</code> and then the query, key and value projections. Olmo 3 blocks are built differently <span class="tag checked">checked</span> in the <code>transformers</code> source: there is no input norm, queries and keys pass through <code>q_norm</code> and <code>k_norm</code> after projection, and the norms sit on the attention and MLP branches before they are added back. So that function cannot be reused as is.</p>
+<p>An equivalent that avoids rebuilding the cache by hand is to overwrite the residual stream with forward hooks during the prompt pass. A sketch, not run against the model <span class="tag inferred">inferred</span>:</p>
+<pre><code>def generate_with_substitution(model, prompt_ids, approx, prefix_len, max_new_tokens):
+    """approx[l]: [prompt_len - prefix_len, d_model], un-z-scored, for l = 0 .. n_layers."""
+    prompt_len = prompt_ids.shape[1]
+
+    def make_hook(l):
+        def hook(module, args, output):
+            h = output[0] if isinstance(output, tuple) else output
+            if h.shape[1] >= prompt_len:              # skip single-token cached steps
+                h[:, prefix_len:prompt_len] = approx[l].to(h.dtype)
+            return output
+        return hook
+
+    hooks = [model.model.embed_tokens.register_forward_hook(make_hook(0))]
+    hooks += [blk.register_forward_hook(make_hook(i + 1))
+              for i, blk in enumerate(model.model.layers)]
+    try:
+        return model.generate(prompt_ids, do_sample=False, max_new_tokens=max_new_tokens)
+    finally:
+        for h in hooks:
+            h.remove()</code></pre>
+<p class="small">Check the attribute names against the installed <code>Olmo3ForCausalLM</code> before relying on this.</p>
+
+<div class="box check">
+  <h4>Before trusting any number from this step</h4>
+  <ul>
+    <li><b>Identity test.</b> Feed the model's own hidden states through the same substitution path. The output must match the unhooked model token for token. This catches off-by-one errors in layer indexing and position slicing.</li>
+    <li><b>Last layer state.</b> Find out whether <code>hidden_states[-1]</code> in your <code>transformers</code> version is taken before or after the final norm, by comparing <code>lm_head(hidden_states[-1])</code> with the returned logits. The authors feed that state straight into <code>lm_head</code>. With hooks on block outputs you are replacing the pre-norm state, so the last DISCOVER model must be trained on the matching quantity <span class="tag decide">decide</span>.</li>
+    <li><b>Noise floor.</b> Substitute the true states plus Gaussian noise at the scale of your DISCOVER error. It tells you how much accuracy loss is explained by error size alone.</li>
+  </ul>
+</div>
+
+<h3>5.2 What the paper found</h3>
+<ul>
+  <li>Task-specific (all) is the best scheme on all six tasks and lands very close to GPT-OSS's own accuracy. The largest gap on any task is 2.36 points, on arithmetic <span class="tag paper">paper</span> §6.3.</li>
+  <li>For the three language tasks, bidirectional (all) is only slightly worse than task-specific (all) <span class="tag paper">paper</span> App. N. The gap that separates structure from linear order shows up in the interventions of step 6, not here.</li>
+  <li>Bag-of-words and the two "self" schemes are clearly worse, which is the evidence that each token's vector holds more than itself <span class="tag paper">paper</span> §6.3.</li>
+  <li>Both GPT-OSS accuracy and DISCOVER accuracy are "closer to 90%" for passivization and "approaching 100%" for the other two <span class="tag paper">paper</span> Supplement S2. Per-scheme values exist only as bars in Fig. 6.2.</li>
+</ul>
+</section>
+
+<section id="surgery">
+<h2><span class="num">6</span>Causal interventions</h2>
+<p>The edit uses the fact that a TPR is a sum. Take the model's real hidden state for input 1, subtract DISCOVER's vector for the pairs that should go, add its vector for the pairs that should come, and let the model answer <span class="tag paper">paper</span> §7, Eq. 3. Success means the answer is the gold answer for input 2.</p>
+<pre><code>h'[ℓ, t] = h[ℓ, t] + σ_ℓ ⊙ W_ℓ · vec( Σ_added f ⊗ r  −  Σ_removed f ⊗ r )</code></pre>
+<p class="small">The bias and the z-score mean cancel in the difference; the standard deviation does not, because DISCOVER lives in z-scored space <span class="tag inferred">inferred</span> from App. E and linearity.</p>
+
+<h3>6.1 Which tokens get which edit</h3>
+<p>Use the task-specific (all) models. Every token from the edited one onward holds a pair involving it, so every one of them is edited, at every layer <span class="tag paper">paper</span> App. I.3.</p>
+<ul>
+  <li><b>Changing a filler</b> (<em>spy</em> → <em>astronaut</em>): at each token from <em>spy</em> onward, remove <code>subj_n-X:spy</code> and add <code>subj_n-X:astronaut</code>, where X is that token's own role (Supplement Table 1).</li>
+  <li><b>Changing a role</b> (moving <em>clever</em> from object to subject) depends on where a token sits relative to the old and new positions <span class="tag paper">paper</span> Supplement S2, Tables 2 and 3:
+    <ul>
+      <li>before both positions: no edit;</li>
+      <li>after both: swap one pair for the same filler under the new role;</li>
+      <li>after the new position but not the old one: add a pair, remove nothing;</li>
+      <li>after the old position but not the new one: remove a pair, add nothing;</li>
+      <li>the moved token itself: remove all its pairs and add the pairs it would hold at the new position.</li>
+    </ul>
+  </li>
+</ul>
+<div class="tablewrap"><table>
+<thead><tr><th>Variant</th><th>Which edits are applied</th></tr></thead>
+<tbody>
+<tr><th>All</th><td>Every edit the hypothesis calls for. The default metric in the paper</td></tr>
+<tr><th>Other</th><td>Everything except the edits at the token being changed</td></tr>
+<tr><th>Self</th><td>Only the edits at the token being changed</td></tr>
+<tr><th>Replace</th><td>Overwrite the changed token's vector with the sum of its added pairs</td></tr>
+</tbody></table></div>
+<p>Each intervention type is run on 100 examples, with 5 DISCOVER reruns <span class="tag paper">paper</span> App. I.1.</p>
+
+<h3>6.2 Reference accuracies on GPT-OSS</h3>
+<p>From Supplement Table 4 (accuracy) and Table 5 (agreement), mean of 5 reruns ± 2 standard deviations <span class="tag paper">paper</span>. "f-" types change a filler; "r-" types change a role.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Intervention</th><th class="num">Target acc.</th><th class="num">All</th><th class="num">Other</th><th class="num">Self</th><th class="num">Replace</th><th class="num">Agreement (all)</th></tr></thead>
+<tbody>
+<tr class="group"><th colspan="7">Passivization</th></tr>
+<tr><th>f-content</th><td class="num">0.890</td><td class="num">0.896 ± 0.011</td><td class="num">0.000 ± 0.000</td><td class="num">0.892 ± 0.009</td><td class="num">0.052 ± 0.022</td><td class="num">0.930 ± 0.020</td></tr>
+<tr><th>r-adj_move</th><td class="num">0.950</td><td class="num">0.934 ± 0.018</td><td class="num">0.584 ± 0.018</td><td class="num">0.014 ± 0.018</td><td class="num">0.026 ± 0.011</td><td class="num">0.936 ± 0.027</td></tr>
+<tr><th>r-rc_arg_move</th><td class="num">0.880</td><td class="num">0.856 ± 0.030</td><td class="num">0.348 ± 0.048</td><td class="num">0.224 ± 0.033</td><td class="num">0.360 ± 0.014</td><td class="num">0.884 ± 0.023</td></tr>
+<tr><th>r-pp_move</th><td class="num">0.920</td><td class="num">0.696 ± 0.023</td><td class="num">0.010 ± 0.000</td><td class="num">0.236 ± 0.011</td><td class="num">0.510 ± 0.020</td><td class="num">0.712 ± 0.022</td></tr>
+<tr><th>r-rc_move</th><td class="num">0.940</td><td class="num">0.638 ± 0.017</td><td class="num">0.006 ± 0.011</td><td class="num">0.356 ± 0.033</td><td class="num">0.382 ± 0.017</td><td class="num">0.658 ± 0.017</td></tr>
+<tr class="group"><th colspan="7">Tense reinflection</th></tr>
+<tr><th>f-content</th><td class="num">0.980</td><td class="num">0.950 ± 0.000</td><td class="num">0.000 ± 0.000</td><td class="num">0.940 ± 0.000</td><td class="num">0.024 ± 0.033</td><td class="num">0.968 ± 0.009</td></tr>
+<tr><th>f-noun_1change</th><td class="num">0.980</td><td class="num">0.988 ± 0.009</td><td class="num">0.000 ± 0.000</td><td class="num">0.978 ± 0.009</td><td class="num">0.010 ± 0.000</td><td class="num">0.988 ± 0.009</td></tr>
+<tr><th>f-noun_2change</th><td class="num">0.990</td><td class="num">0.990 ± 0.000</td><td class="num">0.000 ± 0.000</td><td class="num">0.970 ± 0.000</td><td class="num">0.010 ± 0.000</td><td class="num">1.000 ± 0.000</td></tr>
+<tr><th>r-adj_move</th><td class="num">0.980</td><td class="num">0.980 ± 0.000</td><td class="num">0.340 ± 0.032</td><td class="num">0.034 ± 0.011</td><td class="num">0.054 ± 0.018</td><td class="num">0.990 ± 0.000</td></tr>
+<tr><th>r-rc_arg_move_keep</th><td class="num">0.960</td><td class="num">0.986 ± 0.011</td><td class="num">0.126 ± 0.061</td><td class="num">0.526 ± 0.033</td><td class="num">0.736 ± 0.033</td><td class="num">0.966 ± 0.011</td></tr>
+<tr><th>r-rc_arg_move_swap</th><td class="num">0.990</td><td class="num">0.964 ± 0.011</td><td class="num">0.136 ± 0.033</td><td class="num">0.526 ± 0.018</td><td class="num">0.756 ± 0.023</td><td class="num">0.954 ± 0.011</td></tr>
+<tr><th>r-pp_move</th><td class="num">0.990</td><td class="num">0.892 ± 0.009</td><td class="num">0.020 ± 0.000</td><td class="num">0.190 ± 0.028</td><td class="num">0.494 ± 0.041</td><td class="num">0.882 ± 0.009</td></tr>
+<tr><th>r-rc_move_keep</th><td class="num">0.980</td><td class="num">0.910 ± 0.020</td><td class="num">0.086 ± 0.033</td><td class="num">0.172 ± 0.017</td><td class="num">0.368 ± 0.017</td><td class="num">0.910 ± 0.020</td></tr>
+<tr><th>r-rc_move_swap</th><td class="num">1.000</td><td class="num">0.958 ± 0.017</td><td class="num">0.064 ± 0.054</td><td class="num">0.176 ± 0.023</td><td class="num">0.660 ± 0.020</td><td class="num">0.958 ± 0.017</td></tr>
+<tr class="group"><th colspan="7">Question formation</th></tr>
+<tr><th>f-content</th><td class="num">1.000</td><td class="num">0.986 ± 0.011</td><td class="num">0.000 ± 0.000</td><td class="num">0.976 ± 0.011</td><td class="num">0.078 ± 0.022</td><td class="num">0.986 ± 0.011</td></tr>
+<tr><th>r-adj_move</th><td class="num">0.970</td><td class="num">0.976 ± 0.018</td><td class="num">0.466 ± 0.023</td><td class="num">0.012 ± 0.017</td><td class="num">0.020 ± 0.000</td><td class="num">0.986 ± 0.018</td></tr>
+<tr><th>r-rc_arg_move</th><td class="num">0.950</td><td class="num">0.962 ± 0.009</td><td class="num">0.422 ± 0.073</td><td class="num">0.184 ± 0.046</td><td class="num">0.460 ± 0.028</td><td class="num">0.988 ± 0.009</td></tr>
+<tr><th>r-pp_move</th><td class="num">0.970</td><td class="num">0.912 ± 0.017</td><td class="num">0.032 ± 0.017</td><td class="num">0.266 ± 0.030</td><td class="num">0.468 ± 0.038</td><td class="num">0.900 ± 0.014</td></tr>
+<tr><th>r-rc_move</th><td class="num">0.950</td><td class="num">0.886 ± 0.030</td><td class="num">0.200 ± 0.058</td><td class="num">0.198 ± 0.026</td><td class="num">0.500 ± 0.014</td><td class="num">0.904 ± 0.046</td></tr>
+</tbody></table></div>
+<p>The pattern to look for in Olmo: filler edits work almost as well locally ("self") as in full, while role edits collapse when only the moved token is edited. The paper reads this as token identity being local and structure being spread across tokens <span class="tag paper">paper</span> §7.3. The supplement gives one worked example per intervention type (S2, pages 8 to 15).</p>
+
+<h3>6.3 The structure-sensitivity control</h3>
+<p>Because the linear scheme approximates almost as well, the paper checks that role edits are structural and not positional <span class="tag paper">paper</span> App. J. Take two sentences where an adjective makes the same move in linear terms (fifth word to eighth word) but a different move in the tree: in S the adjective leaves a modifier of the subject, in O a modifier of the object. Build each sentence's edit vector, then apply both edit vectors to both sentences. Structure-sensitive representations give a diagonal: only the matching edit works.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Condition</th><th class="num">S sentence, S edit</th><th class="num">S sentence, O edit</th><th class="num">O sentence, S edit</th><th class="num">O sentence, O edit</th></tr></thead>
+<tbody>
+<tr><th>Passive, PP, front</th><td class="num">1.00</td><td class="num">0.00</td><td class="num">0.00</td><td class="num">0.94</td></tr>
+<tr><th>Passive, PP, back</th><td class="num">1.00</td><td class="num">0.03</td><td class="num">0.00</td><td class="num">0.94</td></tr>
+<tr><th>Passive, RC, front</th><td class="num">1.00</td><td class="num">0.00</td><td class="num">0.03</td><td class="num">0.99</td></tr>
+<tr><th>Passive, RC, back</th><td class="num">1.00</td><td class="num">0.53</td><td class="num">0.07</td><td class="num">1.00</td></tr>
+<tr><th>Tense, PP, front</th><td class="num">1.00</td><td class="num">0.00</td><td class="num">0.00</td><td class="num">1.00</td></tr>
+<tr><th>Tense, PP, back</th><td class="num">1.00</td><td class="num">0.03</td><td class="num">0.07</td><td class="num">1.00</td></tr>
+<tr><th>Tense, RC, front</th><td class="num">0.98</td><td class="num">0.04</td><td class="num">0.38</td><td class="num">1.00</td></tr>
+<tr><th>Tense, RC, back</th><td class="num">0.98</td><td class="num">0.39</td><td class="num">0.61</td><td class="num">1.00</td></tr>
+</tbody></table></div>
+<p class="small">Means from Fig. J.1. "Front" moves the adjective later in the sentence, "back" earlier; PP and RC say which modifier is involved. Example for PP, front, S: <em>The dancer behind the popular tutor recognizes the librarian.</em> → <em>The dancer behind the tutor recognizes the popular librarian.</em> The same control was not run for question formation.</p>
+</section>
+
+<section id="ood">
+<h2><span class="num">7</span>Novel role-filler pairs</h2>
+<p>High approximation accuracy does not by itself show that roles and fillers are bound systematically. DISCOVER could be memorizing one vector per pair. The test is to hold pairs out of DISCOVER's training and see whether it still approximates sentences that contain them <span class="tag paper">paper</span> §8. The LLM itself is untouched.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Setting</th><th>Value</th><th>Source</th></tr></thead>
+<tbody>
+<tr><th>Fixed template</th><td><code>The NOUN PREP the NOUN who VERBED the NOUN VERBED the NOUN PREP the NOUN who VERBED the NOUN.</code><br>e.g. <em>The librarian behind the painter who advised the reporter encouraged the magician near the actor who recommended the photographer.</em> Question formation adds an auxiliary before each verb</td><td><span class="tag paper">paper</span> App. K.4</td></tr>
+<tr><th>Why a template</th><td>With one fixed frame, withholding a noun from a syntactic slot also withholds it from the matching linear slot, so no role scheme leaks</td><td><span class="tag paper">paper</span> App. K.1</td></tr>
+<tr><th>Withheld pairs</th><td>For each of the 6 noun positions: 5 nouns held out for validation and 5 for testing (passivization, questions); 3 singular + 3 plural for each (tense). No noun is withheld from more than one position</td><td><span class="tag paper">paper</span> App. K.4</td></tr>
+<tr><th>Role scheme</th><td>Task-specific (all)</td><td><span class="tag paper">paper</span></td></tr>
+<tr><th>Training changes</th><td>Halve the rate after 5 non-improving evaluations, not 20; stop at the 3rd halving, not the 11th</td><td><span class="tag paper">paper</span> App. K.4</td></tr>
+<tr><th>Regularizer</th><td>Loss = MSE + λ·L<sub>2,1</sub>(filler embeddings) + λ·L<sub>2,1</sub>(role embeddings), pushing whole embedding dimensions to zero</td><td><span class="tag paper">paper</span> App. L, Eq. 4</td></tr>
+<tr><th>λ chosen on held-out validation pairs</th><td>Passivization 0.0001; tense 0.0; questions 0.0. Accuracy at 2 withheld pairs was 1.00 with and without the regularizer for all three</td><td><span class="tag paper">paper</span> Table 6</td></tr>
+<tr><th>Test splits</th><td>By number of withheld pairs in the sentence, 0 to 6</td><td><span class="tag paper">paper</span> Fig. 8.3</td></tr>
+<tr><th>Baseline</th><td>"Strong chance": 1/<em>n</em>! for a sentence with <em>n</em> unseen pairs, the best a non-systematic code could do by guessing where the unfamiliar fillers go</td><td><span class="tag paper">paper</span> §8</td></tr>
+</tbody></table></div>
+<p>Result on GPT-OSS: all three language tasks stay far above the baseline as the number of unseen pairs grows <span class="tag paper">paper</span> Fig. 8.3. Values are plotted, not tabulated.</p>
+<p class="small">One mismatch to know about: the paper describes an L<sub>2,1</sub> penalty, while the public training loop adds a plain L1 penalty on the embedding weights (<code>l1_lambda_fillers_ens</code>, <code>l1_lambda_roles_ens</code>) <span class="tag code">code</span>. With λ = 0 for two of the three tasks it only matters for passivization.</p>
+</section>
+
+<section id="port">
+<h2>GPT-OSS vs. Olmo 3 at a glance</h2>
+<div class="tablewrap"><table>
+<thead><tr><th></th><th>GPT-OSS-20b (paper)</th><th>Olmo-3-7B-Instruct</th></tr></thead>
+<tbody>
+<tr><th>Hugging Face id</th><td><code>openai/gpt-oss-20b</code></td><td><code>allenai/Olmo-3-7B-Instruct</code></td></tr>
+<tr><th>Blocks / layer states</th><td>24 / 25</td><td>32 / 33</td></tr>
+<tr><th>Hidden size</th><td>2,880</td><td>4,096</td></tr>
+<tr><th>Prompt format</th><td>Harmony, answer in the <code>final</code> channel</td><td>ChatML, with a default system turn</td></tr>
+<tr><th>Trailing format tokens</th><td>5</td><td>5</td></tr>
+<tr><th>Positions</th><td>RoPE, so no position vectors in the residual stream</td><td>RoPE as well</td></tr>
+<tr><th>Block layout</th><td>Norm before attention (<code>input_layernorm</code>)</td><td>No input norm; norms on the branches; <code>q_norm</code>, <code>k_norm</code></td></tr>
+<tr><th>Attention pattern</th><td>—</td><td>3 of every 4 blocks use a 4,096-token sliding window, which is irrelevant at these prompt lengths</td></tr>
+<tr><th>Default decoding</th><td>—</td><td>Sampling; switch to greedy</td></tr>
+<tr><th>Usable lexicon</th><td>68 nouns, 56 with plurals; 15 verbs, 14 with all forms</td><td>68 nouns, 54 with plurals; 15 verbs, 14 with all forms (different noun set)</td></tr>
+<tr><th>Loading in the authors' code</th><td><code>GptOssForCausalLM</code>, bfloat16, <code>device_map="auto"</code></td><td>Their loader only branches on <code>gpt-oss</code> for the all-layers scripts; an <code>olmo</code> branch exists only in the period-encoding script</td></tr>
+</tbody></table></div>
+<p class="small">Olmo facts are from the model's <code>config.json</code>, <code>generation_config.json</code>, chat template and tokenizer, and the <code>transformers</code> main-branch source for <code>olmo3</code> <span class="tag checked">checked</span>. The RoPE point matters for interpretation: the paper argues role edits cannot be riding on explicit position embeddings <span class="tag paper">paper</span> footnote 13, and the same holds for Olmo 3.</p>
+</section>
+
+<section id="decisions">
+<h2>Open decisions</h2>
+<p>In the order they block work.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>#</th><th>Decision</th><th>What I would do</th></tr></thead>
+<tbody>
+<tr><td>1</td><th>Which model</th><td>Olmo-3-7B-Instruct, since no 3.1 7B instruct model exists. Confirm that is what you meant.</td></tr>
+<tr><td>2</td><th>Lexicon</th><td>Use the 80/16/10 lists filtered by Olmo's tokenizer. Matching GPT-OSS's exact lists is not possible from public sources, and the single-token constraint has to hold for Olmo anyway.</td></tr>
+<tr><td>3</td><th>Preposition <em>by</em></th><td>Leave it out, following the printed grammar. It also avoids a second <em>by</em> in passive answers.</td></tr>
+<tr><td>4</td><th>Worked examples</th><td>Start with the paper's single Table 1 example per task. Add more only if step 2 shows Olmo needs them.</td></tr>
+<tr><td>5</td><th>System turn</th><td>Keep the template default, so the prompt is what the model was tuned on.</td></tr>
+<tr><td>6</td><th>Grammar rule weights</th><td>Uniform, as in the published grammar file. Record the sentence-length distribution so it can be compared with the 44-token maximum decoded in step 3.</td></tr>
+<tr><td>7</td><th>Syntactic role inventory</th><td>The compositional scheme in step 3.1, with one role per preposition word and one per format token. Worth agreeing before any code, since every later step depends on it.</td></tr>
+<tr><td>8</td><th>Last layer state</th><td>Settle with the <code>lm_head</code> comparison in step 5 before training.</td></tr>
+<tr><td>9</td><th>Scale of the first run</th><td>One task, task-specific (all) and bag-of-words, one rerun, to get a timing before committing to 3 tasks × 5 schemes × 5 reruns.</td></tr>
+<tr><td>10</td><th>Logging</th><td>Which wandb project these runs go into.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="sources">
+<h2>Sources and checks</h2>
+<ul>
+  <li><b>Paper:</b> <code>papers/EmergentSymbolicStructure2026.pdf</code>. Used §2.3, §6, §7.3, §8, Appendices E, H, I, J, K.4, L, N.</li>
+  <li><b>Supplement:</b> <code>papers/discover_supplement.pdf</code>. S1 (grammars), S2 (intervention rules, examples, Tables 4 and 5).</li>
+  <li><b>Authors' code:</b> <code>github.com/tommccoy1/discover</code> at commit <code>ae3dc86</code>. Read <code>models.py</code>, <code>training.py</code>, <code>evaluation.py</code>, <code>utils.py</code>, <code>decompose_ensemble.py</code>, <code>systematic_replace_ensemble.py</code>, <code>role_assignment_functions.py</code>, <code>complex/cfg.txt</code>.</li>
+  <li><b>Olmo 3:</b> <code>huggingface.co/allenai/Olmo-3-7B-Instruct</code> at revision <code>6e5971d</code>, and <code>src/transformers/models/olmo3/modeling_olmo3.py</code> on the <code>transformers</code> main branch.</li>
+</ul>
+<div class="box">
+  <h4>What was run for this handout, and what was not</h4>
+  <ul>
+    <li>Run: the Hugging Face model lookup; the tokenizer check on all candidate nouns, verb forms, adjectives and function words; a count of which list words appear in the paper's examples; a numerical check that the <code>Discover</code> module above matches the authors' tensor-product code; the parameter count.</li>
+    <li>Not run: anything involving Olmo's weights. No model accuracy, DISCOVER training, substitution or intervention has been executed. The hook sketch in step 5 and the role inventory in step 3 are proposals.</li>
+  </ul>
+</div>
+<footer>Handout for the tpr-translation project. Reference numbers are for GPT-OSS-20b as reported by McCoy et al. (2026); none are Olmo results.</footer>
+</section>
+
+</main>
+</div>
+</body>
+</html>

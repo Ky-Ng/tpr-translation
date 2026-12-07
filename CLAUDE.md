@@ -10,10 +10,12 @@ their understanding and the implementation agree. The human wants to be part of 
 - USC CARC SLURM cluster. Package manager is uv (not conda, not pip); Python >= 3.11,
   pinned in pyproject.toml; virtual env at `.venv/`.
 - `uv sync` installs, `uv run python <script>` runs, `uv run pytest` tests.
-- `sbatch slurm/run_gpu.sbatch <script>` submits to `nlp_hiprio`;
-  `slurm/run_preempt.sbatch` to preemptable `nlp`; `sbatch --array=0-N slurm/run_array.sbatch`
-  for arrays (`SLURM_ARRAY_TASK_ID` is set for the script).
-- Partitions, account, GPUs, default job resources and the Mac fallback: docs/CLUSTER.md.
+- `sbatch slurm/run.sbatch <script>` is the one GPU launcher: `nlp_hiprio` when the job
+  can start there, otherwise preemptable `nlp`, and it requeues itself when preempted, so
+  `<script>` must resume from what it already wrote. `--partition=nlp_hiprio` or
+  `--partition=nlp` pins one partition; `--array=0-N` makes an array
+  (`SLURM_ARRAY_TASK_ID` is set for the script). Logs go to `slurm/logs/`.
+- Partitions, account, GPUs, default job resources and the Mac fallback: agent_docs/CLUSTER.md.
 
 ## Working rules
 - Markdown is the human documentation. Anything used programmatically is code:
@@ -22,6 +24,6 @@ their understanding and the implementation agree. The human wants to be part of 
 - Multi-step tasks: break into steps, write unit and integration tests, re-run them after
   changing source, and show pass/fail in chat.
 - Push back on PRs that should be merged once an experiment is finished.
-- Datasets, checkpoints, wandb runs and reports follow docs/PUBLISHING.md. Ask which wandb
+- Datasets, checkpoints, wandb runs and reports follow agent_docs/PUBLISHING.md. Ask which wandb
   project a run goes into.
 - Infrastructure as code: Experiments should be repeatable by storing experiment specific configs and constants setup in `.py` files, outputs 
